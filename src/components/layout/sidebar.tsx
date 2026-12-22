@@ -5,31 +5,37 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   FolderOpen,
+  Mail,
   Users,
   Building2,
   FileText,
-  Settings,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/providers/auth-provider";
 
 interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
 }
 
-// Alignement de la navigation sur le domaine fonctionnel de l'API GED
+const ADMIN_ROLES = ["ADMINISTRATEUR", "DIRECTEUR", "CHEF_DIVISION", "CHEF_BUREAU"];
+
 const navItems = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
-  { href: "/dossiers", label: "Gestion des Dossiers", icon: FolderOpen },
-  { href: "/admin/utilisateurs", label: "Utilisateurs", icon: Users },
-  { href: "/admin/services", label: "Services", icon: Building2 },
-  //{ href: "/documents", label: "Documents", icon: FileText },
-  //{ href: "/parametres", label: "Paramètres", icon: Settings },
+  { href: "/courriers", label: "Courriers", icon: Mail },
+  { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/admin/classifications", label: "Plan de classement", icon: FolderOpen },
+  { href: "/admin/permissions", label: "Permissions", icon: ShieldCheck, roles: ["ADMINISTRATEUR"] },
+  { href: "/admin/utilisateurs", label: "Utilisateurs", icon: Users, roles: ADMIN_ROLES },
+  { href: "/admin/services", label: "Services", icon: Building2, roles: ADMIN_ROLES },
 ];
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const visibleItems = navItems.filter((item) => !("roles" in item) || item.roles?.some((r) => user?.roles?.includes(r as any)));
 
   return (
     <>
@@ -77,7 +83,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         {/* Liens de Navigation */}
         <nav className="flex-1 overflow-y-auto p-4">
           <ul className="space-y-1">
-            {navItems.map(({ href, label, icon: Icon }) => {
+            {visibleItems.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(href + "/");
               return (
                 <li key={href}>

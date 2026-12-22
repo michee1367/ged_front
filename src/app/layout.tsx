@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { GEDProvider } from "@/components/providers/data-provider";
+import { CourrierProvider } from "@/components/providers/courrier-provider";
+import { DocumentProvider } from "@/components/providers/document-provider";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -19,8 +21,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <AuthProvider>
           <GEDProvider>
-            {children}
-            <Toaster position="top-right" richColors />
+            <DocumentProvider>
+              <CourrierProvider>
+                {children}
+                <Toaster position="top-right" richColors />
+              </CourrierProvider>
+            </DocumentProvider>
           </GEDProvider>
         </AuthProvider>
       </body>

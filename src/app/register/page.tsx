@@ -36,7 +36,7 @@ const schema = z
 type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
-  const { registerPublic, hydrateUser, login } = useAuth();
+  const { registerPublic } = useAuth();
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -103,7 +103,9 @@ export default function RegisterPage() {
         // Le backend force `roles = ["VISIT"]` et répond avec le `UtilisateurModel` complet.
         const idService = data.service ? Number(data.service) : undefined;
 
-        const created = await registerPublic({
+        // Le compte VISIT est créé inactif : un administrateur doit l'activer.
+        // On ne tente donc pas de connexion automatique.
+        await registerPublic({
           nom: data.nom,
           postNom: data.postNom || undefined,
           prenom: data.prenom || undefined,
@@ -113,18 +115,8 @@ export default function RegisterPage() {
           idService,
         });
 
-        // Le profil complet (nom, service, rôles) est conservé avant la connexion,
-        // car `/auth/login` ne renvoie que le token.
-        hydrateUser(created);
-        toast.success("Compte créé avec succès !");
-
-        // Connexion automatique
-        const level = await login(data.email, data.motDePasse);
-        toast.success("Connexion réussie !");
-
-        // Un compte issu de l'inscription publique est toujours `VISIT` :
-        // il est renvoyé vers la page d'attente de validation.
-        router.push(level === "VISITEUR" ? "/contact-admin" : "/dashboard");
+        toast.success("Compte créé. Un administrateur doit maintenant l'activer.");
+        router.push("/login");
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Erreur lors de la création du compte");
         console.error("Erreur d'inscription GED :", error);
@@ -132,7 +124,7 @@ export default function RegisterPage() {
         setLoading(false);
       }
     },
-    [hydrateUser, login, registerPublic, router]
+    [registerPublic, router]
   );
 
   return (

@@ -32,7 +32,9 @@ import { useAuth, RegisterInput } from "@/components/providers/auth-provider";
 
 export default function UtilisateursContent() {
   const { utilisateurs, services, loadServicesAndUtilisateurs, modifierUtilisateur, modifierStatutUtilisateur } = useGED();
-  const { register } = useAuth();
+  const { register, user } = useAuth();
+  const isAdmin = user?.roles?.includes("ADMINISTRATEUR") ?? false;
+  const canView = isAdmin || !!user?.roles?.some((r) => ["DIRECTEUR","CHEF_DIVISION","CHEF_BUREAU"].includes(r));
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | "all">("all");
@@ -158,7 +160,7 @@ export default function UtilisateursContent() {
               {initiales || "U"}
             </div>
             <div>
-              <p className="font-medium text-slate-900 leading-none">{u.nom} {u.postNom} {u.prenom}</p>
+              <p className="font-medium text-slate-900 leading-none">{u.nom} {u.postNom} {u.prenom} <span className="text-slate-400 font-normal">— {(u.roles?.[0] && ROLE_LABELS[u.roles[0] as Role]) || "Non défini"}</span></p>
               <p className="text-xs text-slate-500 mt-0.5">{u.email}</p>
               <p className="text-xs text-slate-500 mt-0.5">{u.phoneNumber}</p>
             </div>
@@ -285,7 +287,7 @@ export default function UtilisateursContent() {
         </Card>
       </div>
 
-      {showAddUserModal && (
+      {isAdmin && showAddUserModal && (
         <Card className="border-blue-200 bg-blue-50/30">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-blue-900 flex justify-between items-center">
@@ -330,7 +332,7 @@ export default function UtilisateursContent() {
         </Card>
       )}
 
-      {editingUser && (
+      {isAdmin && editingUser && (
         <Card className="border-amber-200 bg-amber-50/30">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-amber-900 flex justify-between items-center">

@@ -32,6 +32,8 @@ export interface ServiceModel {
   idService?: number;
   nom?: string;
   code?: string;
+  typeService?: "DIRECTION" | "DIVISION" | "BUREAU" | "SERVICE" | "ETABLISSEMENT";
+  idParent?: number | null;
 }
 
 export interface UtilisateurModel {
@@ -82,6 +84,18 @@ function readStoredAccessLevel(): AccessLevel | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem(ACCESS_LEVEL_KEY);
   return raw === "VISITEUR" || raw === "AUTORISE" ? raw : null;
+}
+
+async function fetchCurrentUserProfile(token: string): Promise<UtilisateurModel | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
 
 /** Sonde un endpoint protégé : 403 = utilisateur `VISIT`, sinon accès autorisé. */
@@ -144,6 +158,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setToken(token);
 
+    fetchCurrentUserProfile(token).then((profile) => {
+      if (profile) {
+        hydrateUser(profile);
+      }
+    });
+
     if (storedUser) {
       try {
         setUser(JSON.parse(storedUser));
@@ -198,21 +218,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(TOKEN_KEY, token);
         setToken(token);
 
-        // `/auth/login` ne renvoie que le token : le profil est reconstruit
-        // localement, mais un profil complet déjà connu (fourni par
-        // `/auth/enregistrer`) est conservé tel quel.
-        const storedUser = localStorage.getItem(USER_KEY);
-        const profile = storedUser
-          ? ((() => {
-              try {
-                return JSON.parse(storedUser) as UtilisateurModel;
-              } catch {
-                return null;
-              }
-            })() ?? null)
-          : null;
-
-        if (!profile) {
+        const profile = await fetchCurrentUserProfile(token);
+        if (profile) {
+          hydrateUser(profile);
+        } else {
           const subject = decodeJwtPayload(token)?.sub;
           hydrateUser({
             email: username,

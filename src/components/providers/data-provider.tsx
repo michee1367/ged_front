@@ -50,6 +50,8 @@ export interface ServiceModel {
   idService?: number;
   nom?: string;
   code?: string;
+  typeService?: "DIRECTION" | "DIVISION" | "BUREAU" | "SERVICE" | "ETABLISSEMENT";
+  idParent?: number | null;
 }
 
 export interface UtilisateurModel {
@@ -133,6 +135,8 @@ export interface TransmettreDossierCommand {
 export interface CreerServiceCommand {
   nom?: string;
   code?: string;
+  typeService?: ServiceModel["typeService"];
+  idParent?: number | null;
 }
 
 export interface ModifierUtilisateurCommand {
@@ -164,7 +168,6 @@ export interface KpisDashboard {
 
 interface GEDContextType {
   isReady: boolean;
-  dossiers: ReponseDossier[];
   utilisateurs: UtilisateurModel[];
   services: ServiceModel[];
   // action global
@@ -172,24 +175,6 @@ interface GEDContextType {
   // Actions Auth
   login: (username: string, password: string) => Promise<string>;
   loadServicesAndUtilisateurs: (page?: number, perPage?: number) => Promise<void>;
-  // Actions Dossiers
-  refreshDossiers: (page?: number, perPage?: number) => Promise<void>;
-  getDossierById: (id: number) => Promise<ReponseDossier>;
-  creerDossier: (command: EnregistrerDossierCommand) => Promise<ReponseDossier>;
-  modifierDossier: (idSossier:number, command: ModifierDossierCommand) => Promise<ReponseDossier>;
-  transmettreDossier: (id: number, command: TransmettreDossierCommand) => Promise<ReponseDossier>;
-  repondreDossier: (idDossier: number, contenu: string) => Promise<ReponseDossier>;
-  commenterDossier: (idDossier: number, contenu: string) => Promise<ReponseDossier>;
-  getHistoriqueDossier: (id: number) => Promise<HistoriqueTransmissionModel[]>;
-  
-  // Actions Documents
-  getDocumentsDossier: (dossierId: number) => Promise<ReponseDocument[]>;
-  joindreDocument: (dossierId: number, titre: string, file: File) => Promise<ReponseDossier>;
-  telechargerDocument: (documentId: number) => Promise<Blob>;
-  
-  getCommentaires: (dossierId: number) => Promise<ReponseCommentaire[]>;
-  getReponse: (dossierId: number) => Promise<ReponseReponse>;
-
   // Action service
   creerService: (command: CreerServiceCommand) =>  Promise<ServiceModel>;
   modifierService: (id: number, command: CreerServiceCommand) => Promise<ServiceModel>;
@@ -220,7 +205,6 @@ export function GEDProvider({ children }: { children: ReactNode }) {
 
   // Dérivé plutôt que stocké : évite un `setState` synchrone dans l'effet.
   const isReady = accessLevel !== "AUTORISE" || loadedToken === token;
-  const [dossiers, setDossiers] = useState<ReponseDossier[]>([]);
   const [utilisateurs, setUtilisateurs] = useState<UtilisateurModel[]>([]);
   const [services, setServices] = useState<ServiceModel[]>([]);
 
@@ -245,31 +229,15 @@ export function GEDProvider({ children }: { children: ReactNode }) {
     return data.accessToken;
   }, []);
 
-  // Rafraîchir la liste des dossiers
-  const refreshDossiers = useCallback(async (page = 1, perPage = 50) => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/?page=${page}&per_page=${perPage}`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setDossiers(data.content || []);
-    }
-  }, []);
-
   const loadServicesAndUtilisateurs = useCallback
      ( async (page = 1, perPage = 50) => {
       try {
         const headers = getAuthHeaders();
-        const [resDossiers, resUsers, resServices] = await Promise.all([
-          fetch(`${API_BASE_URL}/dossiers/?page=${page}&per_page=${perPage}`, { headers }),
+        const [resUsers, resServices] = await Promise.all([
           fetch(`${API_BASE_URL}/utilisateurs?per_page=100`, { headers }),
           fetch(`${API_BASE_URL}/services?per_page=100`, { headers }),
         ]);
 
-        if (resDossiers.ok) {
-          const data = await resDossiers.json();
-          setDossiers(data.content || []);
-        }
         if (resUsers.ok) {
           const data = await resUsers.json();
           setUtilisateurs(data.content || []);
@@ -287,30 +255,6 @@ export function GEDProvider({ children }: { children: ReactNode }) {
     [token]
   );
 
-  // Obtenir un dossier par son ID
-  const getDossierById = useCallback(async (id: number): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${id}`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Dossier introuvable");
-    return res.json();
-  }, []);
-
-
-  // Enregistrer un nouveau dossier
-  const creerDossier = useCallback(async (command: EnregistrerDossierCommand): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify(command),
-    });
-    if (!res.ok) throw new Error("Erreur lors de la création du dossier");
-    const newDossier: ReponseDossier = await res.json();
-    setDossiers((prev) => [newDossier, ...prev]);
-    return newDossier;
-  }, []);
-
-  // Enregistrer un nouveau service
   const creerService = useCallback(async (command: CreerServiceCommand): Promise<ServiceModel> => {
     const res = await fetch(`${API_BASE_URL}/services`, {
       method: "POST",
@@ -322,20 +266,6 @@ export function GEDProvider({ children }: { children: ReactNode }) {
     setServices((prev) => [newService, ...prev]);
     return newService;
   }, []);
-  // Modifier un dossier existant
-  const modifierDossier = useCallback(async (idDossier: number, command: ModifierDossierCommand): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${idDossier}`, {
-      method: "PUT",
-      headers: getAuthHeaders(),
-      body: JSON.stringify(command),
-    });
-    if (!res.ok) throw new Error("Erreur lors de la modification du dossier");
-    const updated: ReponseDossier = await res.json();
-    setDossiers((prev) => prev.map((d) => (d.idDossier === idDossier ? updated : d)));
-    return updated;
-  }, []);
-
-  // Modifier un service
   const modifierService = useCallback(async (id: number, command: CreerServiceCommand): Promise<ServiceModel> => {
     const res = await fetch(`${API_BASE_URL}/services/${id}`, {
       method: "PUT",
@@ -383,163 +313,30 @@ export function GEDProvider({ children }: { children: ReactNode }) {
     return res.json();
   }, []);
 
-  // Transmettre un dossier
-  const transmettreDossier = useCallback(async (id: number, command: TransmettreDossierCommand): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${id}/transmettre`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify(command),
-    });
-    if (!res.ok) throw new Error("Erreur lors de la transmission");
-    const updated: ReponseDossier = await res.json();
-    setDossiers((prev) => prev.map((d) => (d.idDossier === id ? updated : d)));
-    return updated;
-  }, []);
-
-  // Répondre à un dossier
-  const repondreDossier = useCallback(async (idDossier: number, contenu: string): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${idDossier}/repondre`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ contenu }),
-    });
-    if (!res.ok) throw new Error("Erreur lors de l'envoi de la réponse");
-    const updated: ReponseDossier = await res.json();
-    setDossiers((prev) => prev.map((d) => (d.idDossier === idDossier ? updated : d)));
-    return updated;
-  }, []);
-
-  // Commenter un dossier
-  const commenterDossier = useCallback(async (idDossier: number, contenu: string): Promise<ReponseDossier> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${idDossier}/commenter`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ contenu }),
-    });
-    if (!res.ok) throw new Error("Erreur lors de l'ajout du commentaire");
-    const updated: ReponseDossier = await res.json();
-    setDossiers((prev) => prev.map((d) => (d.idDossier === idDossier ? updated : d)));
-    return updated;
-  }, []);
-
-  // Obtenir l'historique d'un dossier
-  const getHistoriqueDossier = useCallback(async (id: number): Promise<HistoriqueTransmissionModel[]> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${id}/historiques`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Erreur lors de la récupération de l'historique");
-    const data = await res.json();
-    return data.content || [];
-  }, []);
-
-  // Récupérer la liste des documents d'un dossier
-  const getDocumentsDossier = useCallback(async (dossierId: number): Promise<ReponseDocument[]> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${dossierId}/documents?page=1&per_page=50`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Erreur de récupération des documents");
-    const data = await res.json();
-    return data.content || [];
-  }, []);
-
-  // Upload d'un fichier (`multipart/form-data`)
-  const joindreDocument = useCallback(async (dossierId: number, titre: string, file: File): Promise<ReponseDossier> => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("jwt_token") : null;
-    const formData = new FormData();
-    formData.append("fichier", file);
-
-    const res = await fetch(`${API_BASE_URL}/dossiers/${dossierId}/documents?titre=${encodeURIComponent(titre)}`, {
-      method: "POST",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: formData,
-    });
-    if (!res.ok) throw new Error("Erreur d'envoi du document");
-    return res.json();
-  }, []);
-
-  // Télécharger un document binaire
-  const telechargerDocument = useCallback(async (documentId: number): Promise<Blob> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/documents/documents/${documentId}/download`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Erreur de téléchargement");
-    return res.blob();
-  }, []);
-
-  // Récupérer la liste des documents d'un dossier
-  const getCommentaires = useCallback(async (dossierId: number): Promise<ReponseCommentaire[]> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${dossierId}/commentaires?page=1&per_page=50`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Erreur de récupération des documents");
-    const data = await res.json();
-    return data.content || [];
-  }, []);
-  // Récupérer la liste des documents d'un dossier
-  const getReponse = useCallback(async (dossierId: number): Promise<ReponseReponse> => {
-    const res = await fetch(`${API_BASE_URL}/dossiers/${dossierId}/reponses`, {
-      headers: getAuthHeaders(),
-    });
-    if (!res.ok) throw new Error("Erreur de récupération des documents");
-    const data = await res.json();
-    return data || null;
-  }, []);
-
   const value = useMemo(
     () => ({
       isReady,
-      dossiers,
       utilisateurs,
       services,
       login,
       loadServicesAndUtilisateurs,
-      refreshDossiers,
-      getDossierById,
-      creerDossier,
       creerService,
       modifierService,
-      modifierDossier,
       modifierUtilisateur,
       modifierStatutUtilisateur,
-      getKpis,
-      transmettreDossier,
-      repondreDossier,
-      commenterDossier,
-      getHistoriqueDossier,
-      getDocumentsDossier,
-      joindreDocument,
-      telechargerDocument,
-      
-      getCommentaires,
-      getReponse
+      getKpis
     }),
     [
       isReady,
-      dossiers,
       utilisateurs,
       services,
       loadServicesAndUtilisateurs,
       login,
-      refreshDossiers,
-      getDossierById,
-      creerDossier,
       creerService,
       modifierService,
-      modifierDossier,
       modifierUtilisateur,
       modifierStatutUtilisateur,
       getKpis,
-      transmettreDossier,
-      repondreDossier,
-      commenterDossier,
-      getHistoriqueDossier,
-      getDocumentsDossier,
-      joindreDocument,
-      telechargerDocument,
-      getCommentaires,
-      getReponse
     ]
   );
 
@@ -555,18 +352,13 @@ export function GEDProvider({ children }: { children: ReactNode }) {
     async function load() {
       try {
         const headers = getAuthHeaders();
-        const [resDossiers, resUsers, resServices] = await Promise.all([
-          fetch(`${API_BASE_URL}/dossiers/?page=1&per_page=100`, { headers }),
+        const [resUsers, resServices] = await Promise.all([
           fetch(`${API_BASE_URL}/utilisateurs?page=1&per_page=100`, { headers }),
           fetch(`${API_BASE_URL}/services?page=1&per_page=100`, { headers }),
         ]);
 
         if (cancelled) return;
 
-        if (resDossiers.ok) {
-          const data = await resDossiers.json();
-          setDossiers(data.content || []);
-        }
         if (resUsers.ok) {
           const data = await resUsers.json();
           setUtilisateurs(data.content || []);

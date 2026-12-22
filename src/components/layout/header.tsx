@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, Bell, LogOut, ChevronDown, Menu } from "lucide-react";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/components/providers/auth-provider";
+import { apiGet } from "@/lib/api-client";
 //import { useGED } from "@/components/providers/data-provider";
 
 interface HeaderProps {
@@ -15,15 +16,32 @@ interface HeaderProps {
 }
 
 export function Header({ onMenuToggle }: HeaderProps) {
-  const { user, logout } = useAuth();
-  //const { notifications = [] } = useGED();
-  //const notifications = [];
+  const { user, logout, token } = useAuth();
   const router = useRouter();
   
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const unreadCount = 0;
+  useEffect(() => {
+    let cancelled = false;
+
+    const request = token
+      ? apiGet<{ nonLues: number }>("/notifications/non-lues/count")
+      : Promise.resolve({ nonLues: 0 });
+
+    request
+      .then((data) => {
+        if (!cancelled) setUnreadCount(data.nonLues ?? 0);
+      })
+      .catch(() => {
+        if (!cancelled) setUnreadCount(0);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const handleLogout = () => {
     logout();
@@ -33,7 +51,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (search.trim()) {
-      router.push(`/dossiers?q=${encodeURIComponent(search.trim())}`);
+      router.push(`/documents?q=${encodeURIComponent(search.trim())}`);
     }
   };
 
@@ -59,7 +77,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
       <form onSubmit={handleSearch} className="relative w-full max-w-md flex-1">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <Input
-          placeholder="Rechercher un dossier, un document..."
+          placeholder="Rechercher un document..."
           className="pl-9 bg-slate-50 border-transparent focus:bg-white"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -105,11 +123,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
                   <p className="text-xs text-slate-500 truncate">{displayEmail}</p>
                 </div>
                 <Link
-                  href="/parametres"
+                  href="/profil"
                   className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Paramètres
+                  Mon profil
                 </Link>
                 <button
                   onClick={handleLogout}

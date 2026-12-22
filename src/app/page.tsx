@@ -14,27 +14,27 @@ import { cn } from "@/lib/utils";
 const features = [
   {
     icon: FolderOpen,
-    title: "Gestion centralisée des dossiers",
+    title: "Gestion centralisée des courriers",
     description:
-      "Créez, classez et suivez chaque dossier entrant depuis un tableau de bord unique, avec priorité, échéance et objet.",
+      "Enregistrez, classez et suivez chaque courrier depuis un tableau de bord unique, avec priorité, échéance et objet.",
   },
   {
     icon: Send,
     title: "Transmission interservices",
     description:
-      "Affectez un dossier au service compétent et suivez son avancement via un historique complet des transmissions.",
+      "Affectez chaque courrier au service compétent et suivez son avancement via un historique complet des validations et visas.",
   },
   {
     icon: FileStack,
     title: "Documents et pièces jointes",
     description:
-      "Joignez, archivez et consultez les pièces justificatives rattachées à chaque dossier sans quitter la plateforme.",
+      "Joignez, classez et consultez les pièces justificatives rattachées à chaque courrier dans le plan GED.",
   },
   {
     icon: BarChart3,
     title: "Tableaux de bord",
     description:
-      "Visualisez en temps réel les volumes traités, les dossiers en cours et la répartition par service.",
+      "Visualisez en temps réel les volumes traités, les courriers en cours et la répartition par service.",
   },
 ];
 
@@ -50,9 +50,9 @@ const steps = [
       "Un administrateur du Secrétariat Général valide votre compte et vous attribue votre rôle.",
   },
   {
-    title: "Traitez vos dossiers",
+    title: "Traitez vos courriers",
     description:
-      "Une fois activé, vous accédez au tableau de bord et traitez les dossiers qui vous sont transmis.",
+      "Une fois activé, vous accédez au tableau de bord et traitez les courriers qui vous sont transmis.",
   },
 ];
 
@@ -161,7 +161,7 @@ export default function LandingPage() {
               Un outil unique pour tout le circuit documentaire
             </h2>
             <p className="mt-3 text-slate-600">
-              La GED couvre l&apos;ensemble de la chaîne : de la réception d&apos;un dossier à son
+              La GED couvre l&apos;ensemble de la chaîne : de la réception d&apos;un courrier à son
               traitement puis à son archivage, en passant par les transmissions interservices.
             </p>
           </div>
