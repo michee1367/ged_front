@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { apiGet, apiPost, apiPut } from "@/lib/api-client";
+import { apiGet, apiGetBlob, apiPost, apiPut, getApiBaseUrl, getAuthHeaders } from "@/lib/api-client";
 import { useAuth } from "./auth-provider";
 import type {
   AccuseReceptionModel,
@@ -217,12 +217,11 @@ export function CourrierProvider({ children }: { children: ReactNode }) {
   }, []);
   
   const joindreDocumentCourrier = useCallback(async (idCourrier: number, titre: string, file: File, typeDocument = "PIECE_JOINTE"): Promise<DocumentCourrierModel> => {
-    const t = typeof window !== "undefined" ? localStorage.getItem("jwt_token") : null;
     const formData = new FormData();
     formData.append("fichier", file);
-    const res = await fetch(`http://localhost:8182/api/v1/courriers/${idCourrier}/documents?titre=${encodeURIComponent(titre)}&typeDocument=${encodeURIComponent(typeDocument)}`, {
+    const res = await fetch(`${getApiBaseUrl()}/courriers/${idCourrier}/documents?titre=${encodeURIComponent(titre)}&typeDocument=${encodeURIComponent(typeDocument)}`, {
       method: "POST",
-      headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}) },
+      headers: getAuthHeaders(false),
       body: formData,
     });
     if (!res.ok) throw new Error("Erreur d'envoi du document courrier");
@@ -242,13 +241,8 @@ export function CourrierProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const telechargerDocumentCourrier = useCallback(async (idDocument: number): Promise<Blob> => {
-    const t = typeof window !== "undefined" ? localStorage.getItem("jwt_token") : null;
-    const res = await fetch(`http://localhost:8182/api/v1/documents/${idDocument}/download`, {
-      headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}) },
-    });
-    if (!res.ok) throw new Error("Erreur de téléchargement du document");
-    return res.blob();
+  const telechargerDocumentCourrier = useCallback((idDocument: number): Promise<Blob> => {
+    return apiGetBlob(`/documents/${idDocument}/download`);
   }, []);
 
   const listerRelationsCourrier = useCallback((idCourrier: number) => apiGet<CourrierRelationsModel>(`/courriers/${idCourrier}/relations`), []);
